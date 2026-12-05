@@ -1883,6 +1883,18 @@ func _init() -> void:
 	check(Rules.cast_block(p, "balefire", 9, Rules.TUNE.stamina) == "beyond your reading", "spoiler limit hides later weaves")
 	p.weaves.erase("balefire"); p.book_limit = 14
 
+	# Snapshots travel packed: what arrives is what was sent, near enough to draw.
+	var sent := [[70001, -123.456, 88.8, 3.0, 412.5, 1873.0, 1048576 | 2048 | 1, 77.0, 450.0], [3, 0.0, -0.004, -3.1, 0.0, 0.0, 0, 0.0, 100.0]]
+	var got := Session.unpack_ents(Session.pack_ents(sent))
+	var close := got.size() == 2
+	for i in got.size():
+		var a: Array = sent[i]; var b: Array = got[i]
+		close = close and int(b[0]) == int(a[0]) and int(b[6]) == int(a[6]) and absf(b[1] - a[1]) < 0.006 and absf(b[2] - a[2]) < 0.006 \
+			and absf(wrapf(b[3] - a[3], -PI, PI)) < 0.001 and absf(b[4] - a[4]) <= maxf(0.5, a[4] * 0.002) and absf(b[5] - a[5]) <= maxf(0.5, a[5] * 0.002) \
+			and absf(b[7] - a[7]) < 0.1 and absf(b[8] - a[8]) < 0.5
+	check(close, "snapshots arrive as they were sent (ids and status exact): %s" % str(got))
+	check(Session.pack_ents(sent).size() == 2 * Session.ENT_BYTES, "a body is %d bytes in a snapshot" % Session.ENT_BYTES)
+
 	print("== one character through every activity")
 	var hours := 0.0
 	for act in ["camp_training", "short_watch"]:

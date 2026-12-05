@@ -22,7 +22,7 @@ signal camp_walkers(list: Array)               # camp link: [[name, x, z, yaw], 
 signal camp_looks(looks: Dictionary)           # camp link: name -> {kind, style}, when someone arrives
 
 const PORT := 24690
-const PROTO := 11              # bump when an RPC or the snapshot format changes
+const PROTO := 12              # bump when an RPC or the snapshot format changes
 const SNAP_EVERY := 2          # physics ticks between snapshots (30 Hz sim -> 15 Hz)
 
 const MAX_ROOMS := 8
@@ -793,14 +793,10 @@ func _step_room(room: String, r: Dictionary, dt: float) -> void:
 	_send_events(r, sim)
 	if r.tick % SNAP_EVERY == 0:
 		var s := sim.snapshot()
-		# Entities travel as one flat array of 32-bit floats: a fifth of the size of
-		# nested Variants, which keeps a crowded field inside one packet.
-		var flat := PackedFloat32Array()
-		for e in s.ents:
-			flat.append_array(PackedFloat32Array(e))
+		var packed := pack_ents(s.ents)
 		for peer in r.peers:
 			if peer != 1:
-				_snap.rpc_id(peer, s.t, flat, s.fx, s.round)
+				_snap.rpc_id(peer, s.t, packed, s.fx, s.round)
 		if not dedicated:
 			snapshot.emit(s)
 	Perf.add("net", Time.get_ticks_usec() - us)
@@ -943,11 +939,36 @@ func _welcome(ent: int, activity_id: String) -> void:
 	started.emit(my_id, activity)
 
 @rpc("authority", "unreliable_ordered")
-func _snap(t: float, flat: PackedFloat32Array, fx: Array, meter: Array = []) -> void:
+func _snap(t: float, packed: PackedByteArray, fx: Array, meter: Array = []) -> void:
+	snapshot.emit({t = t, ents = unpack_ents(packed), fx = fx, round = meter})
+
+## Entities as they travel: 22 bytes each, not nine 32-bit floats (36): a late wave
+## of four hundred was 15 KB fifteen times a second to every player, over one packet.
+## id u32, x z in centimetres (s16), yaw (s16 over -PI..PI), health and stamina
+## (half floats), status bits u32, will and most health (half floats).
+const ENT_BYTES := 22
+static func pack_ents(ents: Array) -> PackedByteArray:
+	var b := PackedByteArray(); b.resize(ents.size() * ENT_BYTES)
+	var o := 0
+	for e in ents:
+		b.encode_u32(o, int(e[0]))
+		b.encode_s16(o + 4, clampi(roundi(float(e[1]) * 100.0), -32768, 32767))
+		b.encode_s16(o + 6, clampi(roundi(float(e[2]) * 100.0), -32768, 32767))
+		b.encode_s16(o + 8, clampi(roundi(wrapf(float(e[3]), -PI, PI) / PI * 32767.0), -32767, 32767))
+		b.encode_half(o + 10, float(e[4]))
+		b.encode_half(o + 12, float(e[5]))
+		b.encode_u32(o + 14, int(e[6]))
+		b.encode_half(o + 18, float(e[7]))
+		b.encode_half(o + 20, float(e[8]))
+		o += ENT_BYTES
+	return b
+
+static func unpack_ents(b: PackedByteArray) -> Array:
 	var es := []
-	for i in range(0, flat.size(), 9):
-		es.append([int(flat[i]), flat[i + 1], flat[i + 2], flat[i + 3], flat[i + 4], flat[i + 5], int(flat[i + 6]), flat[i + 7], flat[i + 8]])
-	snapshot.emit({t = t, ents = es, fx = fx, round = meter})
+	for o in range(0, b.size() - ENT_BYTES + 1, ENT_BYTES):
+		es.append([b.decode_u32(o), b.decode_s16(o + 4) / 100.0, b.decode_s16(o + 6) / 100.0, b.decode_s16(o + 8) / 32767.0 * PI,
+			b.decode_half(o + 10), b.decode_half(o + 12), b.decode_u32(o + 14), b.decode_half(o + 18), b.decode_half(o + 20)])
+	return es
 
 @rpc("authority", "reliable")
 func _events(list: Array) -> void:

@@ -143,6 +143,10 @@ working on abilities; the user's rulings there are final).
 - Missile forms (`missile` true on a form; `lit`, `blast`, `burn`, `burn_dps` for a fire arrow): `count` and `spread` (a fan), `pierce`; bow forms
   are fully drawn in their own wind. Ghost scripts can wait on the game: `[frame, "when", flag,
   rows]` with `Ghost.flags` set by game.gd (ready, marked).
+- Server speed: `nix develop -c godot --headless --path . -s tests/bench_sim.gd -- [activity] [minutes]`
+  (a round with four bots, per-minute tick cost and parts; run it on minimus too, see
+  ARCHITECTURE "The server's tick"). Never share a Dictionary between threads (walkers
+  run on workers).
 - Speed: `-- --perf` prints a line every 2 s (fps, draw calls, triangles, nodes, and the game's
   parts timed by `Perf.add`); `--census` lists what is drawn by kind and owner (game frame 400,
   camp 600). Measure with `NOMOVIE=1 TIMEOUT=35 tools/render.sh ... -- --perf --uncap` and one

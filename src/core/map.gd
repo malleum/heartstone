@@ -614,7 +614,10 @@ static func _waters(activity: String) -> void:
 	for w in list:
 		# (Water lies on the plain ground, never lifted by a ledge or ramp.)
 		var y: float = Terrain.dry((w[0] + w[2]) * 0.5, (w[1] + w[3]) * 0.5) - rise((w[0] + w[2]) * 0.5, (w[1] + w[3]) * 0.5) - 0.1
-		_water.append({x1 = w[0], z1 = w[1], x2 = w[2], z2 = w[3], r = w[4], deep = w[5], y = y})
+		# (lo/hi: its box grown by 1.5 r, the farthest anything asks about it: most
+		# questions are answered "no" by the box alone, every walker, every tick.)
+		_water.append({x1 = w[0], z1 = w[1], x2 = w[2], z2 = w[3], r = w[4], deep = w[5], y = y,
+			lo = Vector2(minf(w[0], w[2]) - w[4] * 1.5, minf(w[1], w[3]) - w[4] * 1.5), hi = Vector2(maxf(w[0], w[2]) + w[4] * 1.5, maxf(w[1], w[3]) + w[4] * 1.5)})
 
 static func water() -> Array:
 	return _water
@@ -629,6 +632,8 @@ static func _wdist(w: Dictionary, x: float, z: float) -> float:
 ## 0 dry, 1 shallow (slows, soaks), 2 deep (not to be walked).
 static func water_depth(x: float, z: float) -> int:
 	for w: Dictionary in _water:
+		if x < w.lo.x or z < w.lo.y or x > w.hi.x or z > w.hi.y:
+			continue
 		var d: float = _wdist(w, x, z)
 		if d < w.r:
 			return 2 if (w.deep and d < w.r * 0.6) else 1
@@ -637,6 +642,8 @@ static func water_depth(x: float, z: float) -> int:
 ## The surface height of the water at (x, z), or -INF where there is none.
 static func water_y(x: float, z: float) -> float:
 	for w: Dictionary in _water:
+		if x < w.lo.x or z < w.lo.y or x > w.hi.x or z > w.hi.y:
+			continue
 		if _wdist(w, x, z) < w.r:
 			return w.y
 	return -INF
@@ -661,6 +668,8 @@ static func water_near(p: Vector3) -> Dictionary:
 ## basin, bed: the height of the bed}; w 0 means untouched.
 static func basin(x: float, z: float) -> Dictionary:
 	for wt: Dictionary in _water:
+		if x < wt.lo.x or z < wt.lo.y or x > wt.hi.x or z > wt.hi.y:
+			continue
 		var d: float = _wdist(wt, x, z)
 		if d < wt.r * 1.5:
 			var depth: float = 0.9 if wt.deep else 0.3

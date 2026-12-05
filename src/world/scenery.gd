@@ -355,6 +355,13 @@ static func props(g: Node3D) -> void:
 				fm.set_shader_parameter("cloth", Color(0.55, 0.1, 0.08) if t.prop == "banner" else Color(0.5, 0.09, 0.07))
 				var qi := MeshInstance3D.new(); qi.mesh = q; qi.material_override = fm; fl.add_child(qi)
 				qi.position = Vector3(0.7, 0, 0)
+		# Each prop's boards, staves and stones as one mesh per material (it moves, falls
+		# and goes as a whole node, so nothing needs the pieces). Not a banner: its cloth
+		# waves in its own space.
+		if t.get("prop", "") in ["crate", "barrel", "sacks", "bale", "stake", "torch"]:
+			bake(pn)
+		elif t.get("prop", "") == "fire":
+			bake(g.get_node("propfire_%d" % ti))
 		# Drawn as it stands now (someone joining a fight already going): lying where it
 		# fell, put out, burning.
 		if t.get("fallen", false):

@@ -182,8 +182,22 @@ Single-player is the same path with the host as sole player.
 - Every machine keeps its Session at `/root/Session`, because RPCs go by node path.
 - Players are introduced by a `player` event carrying name and look, enemies by
   `spawn`; a latecomer is sent `Sim.roster()`. A view never guesses from a snapshot.
-- Snapshot entities cross the wire as one flat `PackedFloat32Array` (7 per entity),
-  a fifth of the size of nested Variants.
+- Snapshot entities cross the wire packed into bytes (`Session.pack_ents`, 22 per
+  entity: id and status exact, positions to the centimetre, health as half floats;
+  5 Dec, PROTO 12). It was nine 32-bit floats: a late wave of four hundred was 15 KB
+  fifteen times a second to every player, more than one packet.
+- **The server's tick (5 Dec).** `tests/bench_sim.gd` plays a round with four bot
+  players kept alive and prints every minute the tick's mean and worst, foes, and
+  `Perf`'s parts (`s_head`, `s_players`, `s_path`, `s_enemies`, `s_fx`, `s_patch`) with
+  the worst tick's parts and events. On minimus (4 Neoverse-N1 cores) a late wave cost
+  108-122 ms a tick against 33 ms (a core maxed, the fight at a third of its speed);
+  now 13-23 ms. What did it: the dead were kept in `ents` all round (`_prune_dead`
+  after 25 s); flying things asked the ground's height of every body every hop before
+  any distance test; the path grid's ground part was rebuilt (70 ms) whenever a wall
+  went up (`Map._gbase`, kept per place); every foe looked for a clear line every
+  tick (`_steer`, four times a second, spread by id); the harm ledger was refiltered
+  every tick. `Terrain.height` remembers recent points, on the main thread only (the
+  game plants feet on worker threads; a shared memo crashed it).
 - A host checks `Profile.valid` before running the rules on someone else's profile.
 - `Session.version()` (a protocol number plus a hash of the data tables) is sent
   on joining; a host turns away a player whose game differs. Bump `PROTO` when

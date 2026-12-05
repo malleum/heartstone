@@ -1,4 +1,14 @@
 [
+  {"version": "v0.2.17", "date": "5 Dec", "items": [
+    "Online late waves no longer bog the server down: a crowded wave costs it a fifth of what it did, and what it sends each player is 40% smaller.",
+    "Changes to your bar made in a round are kept (they were lost unless the round was finished), and a change made in the camp reaches the fight behind a doorway.",
+    "A weave taken only for a round still goes on your bar by itself if you keep it later with a win.",
+    "Coming up to a doorway, its notice no longer also pops up at the side.",
+    "Guard the Aes Sedai: no error at every team level; a Warder shielding someone no longer restarts her mission.",
+    "Spars and the yard no longer mention working out a weave.",
+    "Fires drawn more cheaply; a crash that could happen at the start of a fight fixed.",
+    "The tour's cards show the new keys."
+  ]},
   {"version": "v0.2.16", "date": "27 Nov", "items": [
     "Fighters' level-ups are on the weapon and form trees (Tab): what can be taken is lit, with + skill over each weapon kind.",
     "Your bar stands out on the tree pages, in the camp and in a fight (Tab): weapons with their forms beneath them for fighters. The switch for new things going on by themselves is in both.",

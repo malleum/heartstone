@@ -51,10 +51,7 @@ func _init() -> void:
 		if win.n % 2 == 0:
 			us = Time.get_ticks_usec()
 			var s := sim.snapshot()
-			var flat := PackedFloat32Array()
-			for e in s.ents:
-				flat.append_array(PackedFloat32Array(e))
-			var bytes := var_to_bytes([s.t, flat, s.fx, s.round]).size()
+			var bytes := var_to_bytes([s.t, Session.pack_ents(s.ents), s.fx, s.round]).size()
 			win.snap += Time.get_ticks_usec() - us
 			win.bytes = bytes
 		if sim.t >= next:
