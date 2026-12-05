@@ -223,6 +223,7 @@ func _exit_tree() -> void:
 	if moving_worlds:
 		return
 	get_tree().paused = false
+	Toast.shown(true)
 	if is_instance_valid(session):
 		session.queue_free()
 
@@ -543,8 +544,7 @@ func _weave_key(i: int) -> void:
 	selected = i
 	if not Rules.weaves.has(weave):
 		return
-	if my_weaving.any(func(f: Dictionary) -> bool: return f.weave == weave):
-		return
+	# (Asked for again while it is being made, the sim lets everything fall apart.)
 	session.cast_together(weave, _aim_point())
 	_face(_aim_point())
 
@@ -1029,6 +1029,9 @@ func _frame_body(dt: float) -> void:
 		_predict(move, dt)
 	if args.has("fxdemo"):
 		_fx_demo(dt)
+	# --show=tree: Tab pressed once the fight is under way, for pictures of it.
+	if args.get("show", "") == "tree" and frame == 120 and controlled:
+		_show_tree(true)
 	# --gate: open a gateway ahead early on, whatever the character's strength, so
 	# it can be looked at in a render.
 	# --shape=alt (the other shape: round walls, flat gateway ends) and --turn=deg:
@@ -1566,21 +1569,18 @@ func _round_picked(e: Dictionary) -> void:
 		mirror.round.picks = e.picks
 	if tree_view != null and tree_view.visible:
 		_tree_choices.call_deferred()
-	# New arms go on the bar, new forms on their row.
-	if e.kind == "form" and not my_forms.has(e.choice):
-		my_forms.append(e.choice)
-	elif e.kind in ["weapon", "learn"] and not known.has(e.choice) and not Rules.forms.has(e.choice):
-		known.append(e.choice)
-		if e.kind == "weapon":
-			var row: Dictionary = Rules.weapons[e.choice]
-			ammo[e.choice] = int(row.get("shot", row.get("throw", {})).get("ammo", 0))
+	# What was taken goes on the bar the bar's own way (Profile.bar: only with
+	# "new things go on the bar", and never past the keys), as the tree shows it.
+	_build_bar()
+	if e.kind == "weapon" and Rules.weapons.has(e.choice):
+		var row: Dictionary = Rules.weapons[e.choice]
+		ammo[e.choice] = int(row.get("shot", row.get("throw", {})).get("ammo", 0))
 	if pick_card and pick_card.visible:
 		_show_picks(true)
 	if tree_view and tree_view.visible:
 		_show_tree(true)
 
 var tree_view: WeaveTree
-var tree_note: Label
 
 ## Tab for a channeller: the weave chart, any time. With a level-up to spend, click a
 ## weave you know to grow it or an open one to learn it.
@@ -1602,21 +1602,18 @@ func _show_tree(on: bool) -> void:
 				_tree_choices.call_deferred()
 				return
 			session.pick("weave" if Rules.knows(vp, id) else "learn", id))
-		tree_note = Label.new(); hud_layer.add_child(tree_note)
-		tree_note.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-		tree_note.offset_top = 18; tree_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		tree_note.add_theme_font_override("font", Glyph.serif()); tree_note.add_theme_font_size_override("font_size", 22)
-		tree_note.add_theme_color_override("font_color", Glyph.GOLD)
 	tree_view.visible = on
-	tree_note.visible = on
+	# The fight's own HUD is not drawn through the chart (it showed under the title).
+	if hud != null:
+		hud.visible = not on
+	# Nor the notices: a weave's card opens on the right, where they stand.
+	Toast.shown(not on)
 	if on:
+		# The round's copy: its bar is the character's (_bar_key keeps every copy in
+		# step), and what this round taught is "seen" on it, so the strip and the bar
+		# below agree.
 		tree_view.profile = view_profile()
-		# The bar is the character's arrangement, whatever round copy the chart shows.
-		for k in ["hotbar", "bar_auto", "bar_seen"]:
-			if profile.has(k): tree_view.profile[k] = profile[k]
 		_tree_choices()
-		var left: int = view_profile().get("round", {}).get("picks", 0)
-		tree_note.text = ("%d to choose: a weave you know grows, an open one is learned   ·   Tab closes" % left) if left > 0 and _weaver() else ("What you carry   ·   Tab or Esc closes" if not _weaver() else "The weave chart   ·   drag the bar's slots to rearrange them   ·   Tab or Esc closes")
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif not args.has("auto") and DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -1627,6 +1624,10 @@ func _tree_choices() -> void:
 		return
 	var vp := view_profile()
 	tree_view.choice_ids = []; tree_view.skill_fams = []
+	var left: int = vp.get("round", {}).get("picks", 0)
+	tree_view.note = ""
+	if left > 0:
+		tree_view.note = ("%d to choose: click a lit weave (one you know grows)" if _weaver() else "%d to choose: a lit weapon or form, or + skill") % left
 	if _weaver() and vp.get("round", {}).get("picks", 0) > 0:
 		# A channeller's level-up: the weaves it can grow or teach, lit.
 		for c in Round.choices(vp):
@@ -1635,9 +1636,6 @@ func _tree_choices() -> void:
 		for c in Round.choices(vp):
 			if c.kind in ["weapon", "form"]: tree_view.choice_ids.append(c.id)
 			elif c.kind == "skill": tree_view.skill_fams.append(c.id)
-		tree_note.text = "%d to choose: a lit weapon or form, or + skill over a kind   ·   Tab closes" % int(vp.round.picks)
-	elif not _weaver() and tree_note:
-		tree_note.text = "What you carry   ·   your bar along the bottom   ·   Tab or Esc closes"
 
 ## Tab: what this level-up can grow, from your tree (Round.choices).
 func _show_picks(on: bool) -> void:
@@ -2132,10 +2130,15 @@ func _on_events(list: Array) -> void:
 							Weavefx._once(Weavefx._particles(Weavefx.colour(w).lerp(Color.WHITE, 0.25), 30, 0.7, 0.1, 7.5, -5.0, 180.0), self, hands)
 					Sfx.play(self, "crack", hands, 0.0, 1.4)
 				if e.id == session.my_id:
+					if args.has("ghost"):
+						print("GHOST %d overreach %s tried %s" % [frame, " ".join(e.get("weaves", [])), e.get("tried", "")])
 					my_weaving = []
 					_weaving_changed()
 					shake = maxf(shake, 0.45)
-					_banner("Too much at once\nYour weaves fall apart: there are not flows enough to hold them all.", 2.5, "warn")
+					if e.get("weaves", []).has(e.get("tried", "")):
+						_banner("The same weave twice\nThe flows tangle and every weave in your hands falls apart.", 2.5, "warn")
+					else:
+						_banner("Too much at once\nYour weaves fall apart: there are not flows enough to hold them all.", 2.5, "warn")
 			"cancel":
 				if e.id == session.my_id:
 					_weaving_drop(e.get("weave", ""))

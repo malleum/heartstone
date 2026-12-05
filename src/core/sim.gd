@@ -461,8 +461,11 @@ func _step_autos(p: Dictionary) -> void:
 func request_cast(id: int, weave: String, aim: Vector3, hold := false, together := false) -> String:
 	var p: Dictionary = ents[id]
 	if together and not p.forming.is_empty():
+		# The same weave asked for twice at once: the flows tangle and everything being
+		# woven falls apart (the user, 5 Dec: like reaching past the flows).
 		if p.forming.weave == weave or p.get("weaving", []).any(func(f: Dictionary) -> bool: return f.weave == weave):
-			return "already weaving that"
+			_overreach(p, weave)
+			return "the same weave twice: the weaves fall apart"
 		if p.forming.has("end_a") or Rules.weaves[p.forming.weave].get("sweep", false):
 			return "busy"
 	if not p.alive or (not p.forming.is_empty() and not together) or not p.swing.is_empty() or (not p.dash.is_empty() and not together) or p.reel_until > t:
@@ -510,12 +513,7 @@ func request_cast(id: int, weave: String, aim: Vector3, hold := false, together 
 	if why != "" and together and not p.forming.is_empty() and why.contains("flow"):
 		# Reaching for more than the flows can hold: everything being woven falls
 		# apart at once, and the weaver reels (the user, 27 Nov: no spamming 1 2 3).
-		var lost: Array = [p.forming.weave]
-		for f in p.get("weaving", []):
-			lost.append(f.weave)
-		p.forming = {}; p.weaving = []
-		p.reel_until = maxf(p.reel_until, t + OVERREACH_REEL)
-		events.append({e = "overreach", id = id, weaves = lost, tried = weave})
+		_overreach(p, weave)
 		return "too much at once: the weaves fall apart"
 	if why != "":
 		return why
@@ -525,6 +523,15 @@ func request_cast(id: int, weave: String, aim: Vector3, hold := false, together 
 	p.forming = {weave = weave, left = Rules.form_time(p.profile, weave), aim = aim, target = target, hold = hold, ready = false, free = together}
 	events.append({e = "form", id = id, weave = weave, time = p.forming.left})
 	return ""
+
+## Everything being woven falls apart at once and the weaver reels.
+func _overreach(p: Dictionary, tried: String) -> void:
+	var lost: Array = [p.forming.weave]
+	for f in p.get("weaving", []):
+		lost.append(f.weave)
+	p.forming = {}; p.weaving = []
+	p.reel_until = maxf(p.reel_until, t + OVERREACH_REEL)
+	events.append({e = "overreach", id = p.id, weaves = lost, tried = tried})
 
 ## Where a weave being made will go (a player clicked there), and whether it is held
 ## back until the button is let go. Any of the weaves in progress, by name.

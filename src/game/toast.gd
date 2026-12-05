@@ -61,6 +61,13 @@ static func say(title: String, body := "", kind := "info", secs := 4.5) -> void:
 			tw.tween_property(card, "modulate:a", 0.0, 0.35)
 			tw.tween_callback(card.queue_free))
 
+## Notices out of the way for a while (the weave chart open in a fight) and back.
+static func shown(on: bool) -> void:
+	var tree := Engine.get_main_loop() as SceneTree
+	var layer := tree.root.get_node_or_null("Toasts") as CanvasLayer
+	if layer:
+		layer.visible = on
+
 ## Take everything down (a scene that wants a clean screen, e.g. the end of a fight).
 static func clear() -> void:
 	var tree := Engine.get_main_loop() as SceneTree

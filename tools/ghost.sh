@@ -28,6 +28,8 @@ for w in "blow cut" "blow backcut" "blow finisher" "blow overhead" "blow leg_swe
 want arms "status guard=true"; want arms "duck=true"
 for w in "cast fireball" "hold dome_of_air" "tie dome_of_air" "ready fireball" "refused no one there to hold" "dodge" "together fireball dome_of_air"; do want weaves "GHOST [0-9]+ $w"; done
 want weaves "GHOST (4[7-9][0-9]|5[0-9][0-9]) cast fireball"
+# Fire asked for again while it is still being made: both weaves fall apart.
+want weaves "GHOST 5[8-9][0-9] overreach .*fireball.* tried fireball"
 for w in "airwall pts=7" "gate_mark" "gate_open turn=0\\.2[0-9]"; do want place "GHOST [0-9]+ $w"; done
 for w in "dream dream_spear" "dream dream_wall" "dream dream_pit" "shift $" "deny $"; do want dream "GHOST [0-9]+ $w"; done
 want dream "GHOST 26[0-9] (dream dream_chains|refused)"; [ "$(grep -cE 'GHOST [0-9]+ shift' "$out/dream")" -ge 3 ] || { echo "  FAIL (dream): fewer than three steps"; fail=1; }

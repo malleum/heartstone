@@ -319,9 +319,12 @@ func _draw_all() -> void:
 		for i in n:
 			_slots.append(Vector2(x0 + i * gap, y) * sc)
 		_slot_r = 26.0 * minf(gap / 60.0, 1.0) * sc
+		# Nothing is "selected" on a channeller's bar (each weave has its own key, held
+		# to weave it); one who fights has the weapon in hand marked.
+		var hand_id: String = g.hand()
 		for i in n:
 			var id: String = known[i]
-			var sel: bool = i == g.selected
+			var sel: bool = Rules.weapons.has(id) and id == hand_id
 			var r := (30.0 if sel else 22.0) * minf(gap / 60.0, 1.0)
 			var c := Vector2(x0 + i * gap, y - (8.0 if sel else 0.0))
 			if g.drag_slot == i:
@@ -340,6 +343,7 @@ func _draw_all() -> void:
 					Glyph.text(self, sans, c + Vector2(r * 0.75, r * 0.95), str(left), 13, Color.WHITE if left > 0 else Color(1.0, 0.5, 0.4), 0)
 				if i < 9:
 					Glyph.text(self, sans, c + Vector2(0, -r - 9), g.slot_key_name(i), 12, Glyph.GOLD if sel else Color(0.7, 0.7, 0.75), 0)
+				Glyph.slot_name(self, sans, c + Vector2(0, r + 14), gap, Rules.weapons[id].name, Color(0.88, 0.88, 0.92, 0.95))
 				continue
 			var is_form: bool = Rules.forms.has(id)
 			var total: float = float(Rules.forms[id].cooldown) if is_form else Rules.cooldown(p, id)
@@ -365,16 +369,16 @@ func _draw_all() -> void:
 					if whole:
 						draw_arc(c, r + 9.0 + 1.5 * sin(t * 8.0), 0, TAU, 40, Color(Glyph.GOLD, 0.45), 1.5, true)
 					var word := ("ready" if whole else "weaving") if inh == g.my_form else ("kept · ready" if whole else "kept")
-					Glyph.text(self, sans, c + Vector2(0, r + 16), word, 11, Glyph.GOLD if whole else Color(0.9, 0.9, 1.0), 0)
+					Glyph.text(self, sans, c + Vector2(0, -r - 23), word, 11, Glyph.GOLD if whole else Color(0.9, 0.9, 1.0), 0)
 				elif hs == 1:
 					draw_arc(c, r + 2.0, 0, TAU, 40, Color(1, 1, 1, 0.9), 2.5, true)
-					Glyph.text(self, sans, c + Vector2(0, r + 16), "held", 11, Color.WHITE, 0)
+					Glyph.text(self, sans, c + Vector2(0, -r - 23), "held", 11, Color.WHITE, 0)
 				elif hs == 2:
 					for q in 4:
 						draw_arc(c, r + 2.0, q * PI * 0.5 + 0.3, q * PI * 0.5 + 1.27, 10, Color(Glyph.GOLD, 0.95), 2.5, true)
-					Glyph.text(self, sans, c + Vector2(0, r + 16), "tied", 11, Glyph.GOLD, 0)
+					Glyph.text(self, sans, c + Vector2(0, -r - 23), "tied", 11, Glyph.GOLD, 0)
 				elif g.autos.has(id):
-					Glyph.text(self, sans, c + Vector2(0, r + 16), "by itself", 11, Glyph.GOLD, 0)
+					Glyph.text(self, sans, c + Vector2(0, -r - 23), "by itself", 11, Glyph.GOLD, 0)
 			if wait > 0.0 and total > 0.0:
 				# The cooldown drains like a clock face.
 				var f := clampf(wait / total, 0.0, 1.0)
@@ -387,6 +391,7 @@ func _draw_all() -> void:
 				Glyph.text(self, sans, c + Vector2(0, 5), "%.1f" % wait, 14, Color.WHITE, 0)
 			if i < 9:
 				Glyph.text(self, sans, c + Vector2(0, -r - 9), g.slot_key_name(i), 12, Glyph.GOLD if sel else Color(0.7, 0.7, 0.75), 0)
+			Glyph.slot_name(self, sans, c + Vector2(0, r + 14), gap, Rules.weaves[id].name if Rules.weaves.has(id) else Rules.forms[id].name, Color(0.88, 0.88, 0.92, 0.95 if wait <= 0.0 else 0.5))
 		# The forms of the weapon in hand: a row of their own beside the bar, not things
 		# to hold. Each is drawn as the path it cuts, in its colour; Z, X, R, then Shift
 		# and a number.
@@ -433,12 +438,9 @@ func _draw_all() -> void:
 			# What is kept, and how to have it.
 			var kw: Dictionary = Rules.weaves.get(g.my_kept.weave, {})
 			Glyph.text(self, sans, Vector2(W * 0.5, H - 150.0), "%s kept%s   ·   %s: take it up   ·   right click with empty hands: let it go" % [kw.get("name", ""), " and ready" if g.my_kept.get("ready", false) else "", g._slot_key(g.my_kept.weave)], 12, Color(Glyph.GOLD, 0.85), 0)
-		var sel_id: String = known[g.selected]
-		var sw: Dictionary = Rules.forms[sel_id] if Rules.forms.has(sel_id) else (Rules.weapons[sel_id] if Rules.weapons.has(sel_id) else Rules.weaves[sel_id])
-		Glyph.text(self, serif, Vector2(W * 0.5, H - 132.0), sw.name, 22, Color(0.97, 0.94, 0.88), 0)
-		if Rules.weaves.has(sel_id):
-			# What the chosen weave costs in time: there is nothing else to wait for.
-			Glyph.text(self, sans, Vector2(W * 0.5, H - 114.0), "%.1f s to weave" % Rules.form_time(p, sel_id), 12, Color(0.75, 0.78, 0.86), 0)
+		if not g.my_form.is_empty() and Rules.weaves.has(g.my_form.weave):
+			# The weave begun last, named over the bar while it is made.
+			Glyph.text(self, serif, Vector2(W * 0.5, H - 132.0), Rules.weaves[g.my_form.weave].name, 22, Color(0.97, 0.94, 0.88), 0)
 
 	# Crosshair: a ring that fills as the chosen weave comes ready.
 	var cc := Vector2(W, H) * 0.5

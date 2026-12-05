@@ -26,7 +26,7 @@ const SCRIPTS := {
 		[900, "tap", KEY_1]],
 	# A channeller (the held-key way): 1 weaves fire, 2 raises the dome, Q ties it off,
 	# 3 binds nobody; a fireball clicked and held, loosed on letting go; a roll mid-weave
-	# keeps the weave; then fire and the dome made together.
+	# keeps the weave; then fire and the dome made together, and fire asked for again.
 	weaves = [[60, "mouse", MOUSE_BUTTON_LEFT, true], [61, "mouse", MOUSE_BUTTON_LEFT, false],
 		[90, "tap", KEY_1],
 		[160, "tap", KEY_2],
@@ -34,7 +34,8 @@ const SCRIPTS := {
 		[280, "tap", KEY_3],
 		[360, "tap", KEY_2],
 		[436, "tap", KEY_1], [440, "mouse", MOUSE_BUTTON_LEFT, true], [470, "tap", KEY_SHIFT], [500, "mouse", MOUSE_BUTTON_LEFT, false],
-		[540, "tap", KEY_2], [560, "tap", KEY_1], [565, "tap", KEY_2]],
+		[540, "tap", KEY_2], [560, "tap", KEY_1], [565, "tap", KEY_2],
+		[580, "tap", KEY_1]],   # fire again while it is made: everything falls apart
 	# Placing: the other shape, a Wall of Air round you; then a gateway held until
 	# whole, let go for the near end, the wheel turning the far end, a click for it.
 	place = [[60, "tap", KEY_1], [70, "mouse", MOUSE_BUTTON_MIDDLE, true], [71, "mouse", MOUSE_BUTTON_MIDDLE, false],

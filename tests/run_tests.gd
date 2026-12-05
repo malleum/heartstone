@@ -2134,6 +2134,28 @@ func _ground_and_water() -> void:
 	var paused: bool = not rs.ents[rw].forming.is_empty() and absf(rs.ents[rw].forming.left - left0) < 0.01
 	for i in 60: rs.step(1.0 / 30.0)
 	check(paused and rs.ents[rw].forming.is_empty() and rs.tallies[rw].casts.get("fireball", 0) == 1, "a roll pauses the weaving, which goes on and is loosed after")
+	# Weaves made together: a second, different weave goes beside the first; the same
+	# one asked for again, or one past the flows, and every weave in the hands falls apart.
+	var tg := Sim.new("practice", 15)
+	tg._waves = [{t = 999.0, spawn = {}}]
+	var tgp := Profile.create({name = "Together", potential_pts = 8})
+	for wid in ["fireball", "hammer_of_air", "lightning"]:
+		tgp.weaves[wid] = {known = true, xp = 0.0}
+	var tw := tg.add_player(tgp)
+	tg.ents[tw].stamina = 999.0
+	check(tg.request_cast(tw, "fireball", Vector3(0, 1, -10), false, true) == "" and tg.request_cast(tw, "hammer_of_air", Vector3(0, 1, -10), false, true) == "", "two different weaves are made together")
+	tg.events.clear()
+	tg.request_cast(tw, "fireball", Vector3(0, 1, -10), false, true)
+	var fell: Array = tg.events.filter(func(e: Dictionary) -> bool: return e.e == "overreach")
+	check(tg.ents[tw].forming.is_empty() and tg.ents[tw].get("weaving", []).is_empty() and fell.size() == 1 and fell[0].weaves.size() == 2, "the same weave asked for again while it is made: both fall apart")
+	for i in 40: tg.step(1.0 / 30.0)
+	tg.ents[tw].held = []
+	var cap := tg.free_slots(tg.ents[tw])
+	var over := ""
+	for wid in ["fireball", "hammer_of_air", "lightning"]:
+		over = tg.request_cast(tw, wid, Vector3(0, 1, -10), false, true)
+		if over != "": break
+	check(cap >= 3 or (over.contains("fall apart") and tg.ents[tw].forming.is_empty()), "a weave past the flows left: everything being woven falls apart (%d flows, %s)" % [cap, over])
 	# What stands about answers: a torch knocked flat and put out by Air, a wagon shoved,
 	# set alight and burnt down.
 	var ev := Sim.new("tarwins_gap_night", 5)

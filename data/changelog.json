@@ -1,4 +1,11 @@
 [
+  {"version": "v0.2.18", "date": "5 Dec", "items": [
+    "The bar names every weave under its slot, all the time, and no weave is marked as selected (each has its own key). The weave begun last is named above the bar while you make it.",
+    "Asking for a weave you are already making breaks every weave in your hands, the same as reaching past your flows.",
+    "Tab in a round: the chart no longer has a long heading running into the notices, the fight's HUD no longer shows through, and notices stay out of the way of a weave's card.",
+    "The bar strip on the chart names its weaves too, in the camp and in a round.",
+    "A weave taken with a level-up pick goes on the bar the bar's own way: only with \"new things go on the bar\" on, and never past the eight keys."
+  ]},
   {"version": "v0.2.17", "date": "5 Dec", "items": [
     "Online late waves no longer bog the server down: a crowded wave costs it a fifth of what it did, and what it sends each player is 40% smaller.",
     "Changes to your bar made in a round are kept (they were lost unless the round was finished), and a change made in the camp reaches the fight behind a doorway.",

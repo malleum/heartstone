@@ -30,6 +30,25 @@ static func text(ci: CanvasItem, font: Font, at: Vector2, s: String, px: int, co
 	ci.draw_string_outline(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, maxi(px / 5, 3), Color(0, 0, 0, 0.85 * col.a))
 	ci.draw_string(font, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, px, col)
 
+## A bar slot's name, centred under it (`at` is the first line's baseline): on two
+## lines when one would run into the neighbours' (`room` apart), split at the space
+## nearest the middle.
+static func slot_name(ci: CanvasItem, font: Font, at: Vector2, room: float, nm: String, col: Color, px := 10) -> void:
+	if nm.begins_with("The "):
+		nm = nm.substr(4)
+	var lines: Array = [nm]
+	if font.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room - 4.0 and nm.contains(" "):
+		var best := -1
+		for k in nm.length():
+			if nm[k] == " " and (best < 0 or absf(k - nm.length() * 0.5) < absf(best - nm.length() * 0.5)):
+				best = k
+		lines = [nm.left(best), nm.substr(best + 1)]
+	for li in lines.size():
+		var line: String = lines[li]
+		while line.length() > 4 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x > room + 6.0:
+			line = line.left(line.length() - 2) + "…"
+		text(ci, font, at + Vector2(0, li * (px + 1)), line, px, col, 0)
+
 ## One entry per flow, in a fixed order, so the same weave always draws the same.
 static func threads(flows: Dictionary) -> Array:
 	var out := []

@@ -132,8 +132,9 @@ working on abilities; the user's rulings there are final).
   stepped by camp.gd; Map state kept as the camp's); `--ghost=yard` tests it.
 - What's new: `data/changelog.json` (add the release's points when tagging), shown by `Changelog.build`.
 - Keys (24 Nov, the user's plan): channellers hold 1-5 Z X C to weave (`game.gd` `_weave_key`,
-  `Sim.request_cast` `together`: several at once, flows permitting; asking past the flows snaps them
-  all, `overreach`); a click aims the last unaimed weave (`aim_weave`), unclicked ones go where the
+  `Sim.request_cast` `together`: several at once, flows permitting; asking past the flows, or for a weave
+  already being made, snaps them all, `Sim._overreach`; no slot is "selected" on a channeller's bar,
+  every slot is named, `Glyph.slot_name`); a click aims the last unaimed weave (`aim_weave`), unclicked ones go where the
   weaver looks (`set_look`); right click lets go; left click with nothing woven is the weapon.
   Fighters: 1-4 weapons, 5 Z X C forms of the weapon in hand (`my_forms`, `hud.gd` `_form_icon`).
   Shift roll (pauses weaving), Space jump/vault, Ctrl duck, Caps Lock throw, Q tie off/rope, Tab

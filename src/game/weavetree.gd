@@ -16,6 +16,7 @@ var pickable := false   # in a round: a known weave can be chosen too (to grow i
 ## In the camp: the hotbar along the bottom; drag what you know onto it, along it to
 ## reorder, off it to take it away; a switch for whether new things go on by themselves.
 var bar_edit := false
+var note := ""          # in a round: how many level-up picks are waiting, under the title
 ## A fighter's level-up shown on the trees: what can be chosen lights up, and each
 ## weapon kind with a point of skill to take has a button over its column.
 var choice_ids: Array = []
@@ -55,11 +56,11 @@ func _sz() -> Vector2:
 	return size / _k()
 
 func _centre() -> Vector2:
-	return Vector2(_sz().x * 0.4, _sz().y * (0.48 if bar_edit and not _forms() else 0.52))
+	return Vector2(_sz().x * 0.4, _sz().y * (0.465 if bar_edit and not _forms() else 0.52))
 
 ## (A little smaller with the hotbar strip under it, so the two stay apart.)
 func _radius() -> float:
-	return minf(_sz().x * 0.33, _sz().y * (0.33 if _forms() else 0.37)) * (0.86 if bar_edit and not _forms() else 1.0)
+	return minf(_sz().x * 0.33, _sz().y * (0.33 if _forms() else 0.37)) * (0.82 if bar_edit and not _forms() else 1.0)
 
 func _dir(e: String) -> Vector2:
 	var a := -PI * 0.5 + ORDER.find(e) * TAU / 5.0
@@ -279,7 +280,7 @@ func _weaver() -> bool:
 	return profile.get("cls", "channeller") == "channeller"
 
 func _strip_y() -> float:
-	return _sz().y - (88.0 if not _weaver() else 50.0)
+	return _sz().y - (88.0 if not _weaver() else 66.0)
 
 ## Every slot of the strip as drawn: {id, at, r, key}. A channeller: eight weaves in a
 ## row (1-5, Z X C). One who fights: four weapons (1-4), the forms of each under it
@@ -316,7 +317,7 @@ func _strip_rect() -> Rect2:
 	for s in slots:
 		x0 = minf(x0, s.at.x - s.r - 14.0); x1 = maxf(x1, s.at.x + s.r + 14.0)
 	var y0 := _strip_y() - SLOT * 0.62
-	var y1 := _strip_y() + (SLOT * 0.62 if _weaver() else SLOT * 0.5 + FSLOT * 1.25)
+	var y1 := _strip_y() + (SLOT * 0.62 + 22.0 if _weaver() else SLOT * 0.5 + FSLOT * 1.25)   # (a channeller's names under the weaves)
 	# (Room at the left for its title and how to use it.)
 	return Rect2(x0 - 150.0, y0, x1 - x0 + 150.0, y1 - y0)
 
@@ -412,6 +413,8 @@ func _draw_strip() -> void:
 		if i == _drag_from:
 			continue
 		_icon(s.id, s.at, r * 0.72, 1.0)
+		if Rules.weaves.has(s.id):
+			Glyph.slot_name(self, sans, s.at + Vector2(0, r + 15.0), SLOT + 6.0, Rules.weaves[s.id].name, Color(0.92, 0.9, 0.84), 11)
 	if slots.is_empty():
 		Glyph.text(self, sans, Vector2(sr.position.x + 16.0, _strip_y() + 5.0), "empty: drag something you know here", 13, Color(0.75, 0.72, 0.65))
 	var ar := _auto_rect()
@@ -543,7 +546,9 @@ func _draw() -> void:
 		Glyph.text(self, sans, Vector2(42, 86), "Learned with a level-up pick,", 14, Color(0.65, 0.67, 0.75))
 		Glyph.text(self, sans, Vector2(42, 106), "or kept with a win's unlock.", 14, Color(0.65, 0.67, 0.75))
 	# (Top right, clear of the bar's strip along the bottom.)
-	if not pickable:   # (in a fight the note at the top says it)
+	if note != "":
+		Glyph.text(self, Glyph.serif(), Vector2(42, 150), note, 18, Color(Glyph.GOLD, 0.75 + 0.25 * sin(t * 4.0)))
+	if true:
 		Glyph.text(self, sans, Vector2(_sz().x * 0.42 + 160.0, 92.0) if bar_edit else Vector2(42, _sz().y - 30.0), "%s or Esc: close" % Keys.name(KEY_TAB), 14, Color(0.65, 0.67, 0.75))
 	# Weaves past the spoiler setting are not drawn, but it should be plain there are more.
 	if not _forms():
