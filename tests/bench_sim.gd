@@ -43,7 +43,9 @@ func _init() -> void:
 			for k in Perf._acc:
 				var d: int = int(Perf._acc[k]) - int(before.get(k, 0))
 				if d > 2000: parts.append("%s %.1f" % [k, d / 1000.0])
-			win.why = "%s, %d events" % [", ".join(parts), nev]
+			var kinds := {}
+			for e in sim.events: kinds[e.e] = kinds.get(e.e, 0) + 1
+			win.why = "%s, %d events %s" % [", ".join(parts), nev, str(kinds) if nev > 50 else ""]
 		sim.events.clear()
 		win.n += 1; win.sum += cost; win.worst = maxi(win.worst, cost)
 		if win.n % 2 == 0:

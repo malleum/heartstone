@@ -1615,9 +1615,14 @@ func _steer(e: Dictionary, target: Dictionary) -> Vector3:
 	if not stuck:
 		# A clear line is looked for four times a second, not every tick (the dearest
 		# thing a foe did, with hundreds of them chasing); spread over the ticks by id.
-		if t >= float(e.get("los_t", -1.0)) or e.get("los_to", 0) != target.get("id", 0):
+		if not e.has("los_t"):
+			# New (a wave of three hundred arrives in one tick): the way round until its
+			# first look, which is spread over the next quarter second by id.
+			e.los = false; e.los_to = target.get("id", 0)
+			e.los_t = t + 0.25 * float(int(e.id) % 8) / 8.0
+		if t >= float(e.los_t) or e.los_to != target.get("id", 0):
 			e.los = not Map.crosses(e.pos, target.pos, e.radius) and not _line_blocked(g, e.pos, target.pos, not _driven(e))
-			e.los_t = t + 0.25 + float(int(e.id) % 7) * 0.006
+			e.los_t = t + 0.25
 			e.los_to = target.get("id", 0)
 		if e.los:
 			return to.normalized()
