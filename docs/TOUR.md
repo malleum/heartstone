@@ -25,9 +25,9 @@ Generated from `src/game/launch.gd` by `tools/tourdoc.py`.
 | 11 | Blossoms of Fire | A pillar, then a wheel of fire turning outward: stay out of it. | It hurts you too if you stand in it. |
 | 12 | Deathgate | A doorway of darkness that sweeps forward through them. | Slow to weave. Worth the wait? |
 | 13 | Torrent | Only near water: a wave from the pond rolls over them. | You start beside the horse pond; weave at the Trollocs as they come. Away from water it will not weave. |
-| 14 | Wall of Air | Solid while held: nothing walks or is thrown through, either way. | Your own fire stops on it too. T: flat ahead or round you; the wheel turns it while you weave. |
+| 14 | Wall of Air | Solid while held: nothing walks or is thrown through, either way. | Your own fire stops on it too. Middle click: flat ahead or round you; the wheel turns it while you weave. |
 | 15 | Wall of Water | Arrows fall short and fire goes out in it; people wade through. | A falling sheet. Try your own fireball through it (it hisses out). |
-| 16 | Balefire | Kills outright, and undoes what the dead did in their last moments. | Let a Trolloc wound your Warder, then balefire it: the wound is gone. Hold the button after it is woven to keep it burning and sweep it. |
+| 16 | Balefire | Kills outright, and undoes what the dead did in their last moments. | Let a Trolloc wound your Warder, then balefire it: the wound is gone. Keep its key held after it is woven to keep it burning and sweep it. |
 | 17 | Healing | Aimed at a hurt friend in reach: their health and wounds come back. | It tires the one healed. You cannot Heal yourself. The dark end of the health bar is wounds: only Healing mends them. |
 | 18 | Shield from the Source | On the Dreadlord: it cannot channel while you hold it. | It gathers fire and marks the ground red for lightning; shielded, it does neither. |
 | 19 | Gateway (quick) | Tap: a gateway opens quickly where you look. Walk through. | Each side is a window onto the other. |
@@ -36,11 +36,11 @@ Generated from `src/game/launch.gd` by `tools/tourdoc.py`.
 
 | # | Station | Test | Notes |
 |---|---|---|---|
-| 20 | Gateway, end by end | Hold until whole: let go sets the near end, click sets the far end. | T lays the end you are placing flat (aimed high: an opening in the sky to drop out of); the wheel turns it. Hammer a Trolloc into it: it dies. Fire goes through and comes out turned. |
-| 21 | Placing walls | T switches flat ahead / round you; the wheel turns 15 degrees a notch. | The shape shows on the ground while you weave. The turn resets for each new weave. |
-| 22 | Holding and tying off | Held weaves use flows; G ties off the chosen one, freeing the flow. | Dome, Bonds and the Shield. Is juggling flows interesting or fiddly? |
+| 20 | Gateway, end by end | Weave it whole; click for the near end, click again for the far end. | Middle click lays the end you are placing flat (aimed high: an opening in the sky to drop out of); the wheel turns it. Hammer a Trolloc into it: it dies. Fire goes through and comes out turned. |
+| 21 | Placing walls | Middle click switches flat ahead / round you; the wheel turns 15 degrees a notch. | The shape shows on the ground while you weave. The turn resets for each new weave. |
+| 22 | Holding and tying off | Held weaves use flows; Q ties off the last one held, freeing the flow. | Dome, Bonds and the Shield. Is juggling flows interesting or fiddly? |
 | 23 | Keeping a weave, two at once | Weave a fireball, then change slot: it is kept aside; its slot takes it back up. | Both weave at 60% while both are being made; a whole kept one costs a little each second. Its slot shows it is kept. |
-| 24 | The weave chart and the bar | Tab: the chart. Drag slots on the bar to arrange them. | Is dragging easy, and do the slot marks (weaving, ready, kept) read? |
+| 24 | The weave chart and the bar | Tab: the chart, your bar along the bottom: drag onto it, along it, off it. In play, hold Alt and drag the bar itself. | Is dragging easy, and do the slot marks (weaving, ready, kept) read? |
 | 25 | A weak channeller | Strength 35: everything is smaller, shorter and slower. | Compare with the next station. |
 | 26 | A very strong channeller | Strength 1: bigger bursts, longer burns, faster weaving. | The same three weaves. |
 | 27 | Weaves change the ground | Fire burns the grass, water puddles, air blows fire out, earth throws down the breastwork. | Heave the Ground leaves rubble to shelter behind. |
@@ -53,7 +53,7 @@ Generated from `src/game/launch.gd` by `tools/tourdoc.py`.
 | # | Station | Test | Notes |
 |---|---|---|---|
 | 31 | Cut, heavy blow, parry | Right click just before a blow lands: parry. At the last instant: perfect, they reel. | Left click cuts; hold for a heavy blow. The wedge on the ground is where their blow will fall. |
-| 32 | Roll, step back, duck, jump | Space rolls (standing: steps back). Ctrl ducks a high swing. V jumps a low sweep (yellow wedge). | Caught by a sweep you go down: Space rolls up, right click rises behind your guard. |
+| 32 | Roll, step back, duck, jump | Shift rolls (standing: steps back). Ctrl ducks a high swing. Space jumps a low sweep (yellow wedge). | Caught by a sweep you go down: Shift rolls up, right click rises behind your guard. |
 | 33 | Throwing and gathering | F throws; what you threw stands where it fell: walk over it to pick it up. | Throwing knives, javelins, axes. |
 | 34 | Sword and round shield | Hold right click facing archers: arrows glance off the shield. | The heavy blow is a shield bash that shoves. |
 | 35 | Drawing a bow | Hold to draw (you turn to the aim); a half draw falls short. | Side-on stance, the string to the cheek. |
@@ -79,11 +79,11 @@ Generated from `src/game/launch.gd` by `tools/tourdoc.py`.
 
 | # | Station | Test | Notes |
 |---|---|---|---|
-| 48 | Sword forms, first four | Forms are the row beside the bar (the sword in hand): Z, X, then Shift 3 and 4 (R is the tour's): Parting the Silk, the Boar Rushes, Apple Blossoms, Heron Wading. | Each has its own path, streak and colour; Heron Wading is on one foot. Each has a cooldown. |
-| 49 | Sword forms, last four | Shift 5 to 8: the Swallow, the Courtier's Fan, Arc of the Moon, Sheathing the Sword. |  |
+| 48 | Sword forms, first four | Forms of the sword in hand, beside the bar on 5 Z X C: Parting the Silk, the Boar Rushes, Apple Blossoms, Heron Wading. | Each has its own path, streak and colour; Heron Wading is on one foot. Each has a cooldown. |
+| 49 | Sword forms, last four | Four forms to a weapon on the bar: Tab, and drag the Swallow, the Courtier's Fan, Arc of the Moon and Sheathing the Sword over the first four, then 5 Z X C. |  |
 | 50 | Spear forms | The Dance of Spears (three thrusts) and Set Against the Charge. |  |
 | 51 | Whirling Staff, Hew, Flurry | Staff, axe and knife (paired daggers) forms. | Flurry is four quick wounds. |
-| 52 | Bow forms | Longbow in hand, forms beside the bar (Z, X, Shift 3-6): Snap Shot (no draw), Two on the String, Through the Line (wait till they line up), Fire Arrow (bursts and burns), Hail of Shafts, the Heart Shot. | Through the Line should go through two or three in a row; the Heart Shot knocks one back. |
+| 52 | Bow forms | Longbow in hand, forms beside the bar (5 Z X C; Tab swaps in the other two): Snap Shot (no draw), Two on the String, Through the Line (wait till they line up), Fire Arrow (bursts and burns), Hail of Shafts, the Heart Shot. | Through the Line should go through two or three in a row; the Heart Shot knocks one back. |
 | 53 | Thrown forms | Throwing knives: Flick of the Wrist, a Fan of Steel (five at once), Hard and Low, the Gleeman's Juggle. Gather them up again after. | The fan should spread across a rank; the juggle stops when the knives run out. |
 
 ## Callings
@@ -105,7 +105,7 @@ Generated from `src/game/launch.gd` by `tools/tourdoc.py`.
 |---|---|---|---|
 | 62 | Trollocs | Each weapon has its own two blows; a blow unguarded staggers or throws you. | Scythe-swords sweep, axes chop, spears thrust, clubs smash. Read the wedges. |
 | 63 | Trolloc archers | They shoot from range: duck, roll, or shield. |  |
-| 64 | A bandleader (brute) | Big and hard-hitting; its low sweep trips (jump it, V). |  |
+| 64 | A bandleader (brute) | Big and hard-hitting; its low sweep trips (jump it, Space). |  |
 | 65 | The Eyeless, blade to blade | It circles, lunges along the red line, or vanishes and comes out behind you. | Roll off the line or parry. Its wounds fester until Healed. |
 | 66 | The Eyeless and the dark | As a channeller: the dark closes in as it comes near; its stare slows your weaving. | Half of what you throw misses it; Blade of Spirit does not. Look away from its gaze. |
 | 67 | Darkhounds | They spring from far off along the red line; steel does half; weaves kill. | They mend when left alone. |
@@ -118,10 +118,10 @@ Generated from `src/game/launch.gd` by `tools/tourdoc.py`.
 
 | # | Station | Test | Notes |
 |---|---|---|---|
-| 72 | Dream duel: moving and denying | Z X V T Y U H Shift: the shifts, deny, spear, chains, pit, wall. | Will (the pale bar) pays for everything. Deny, pressed as something reaches you, unmakes it. I opens all 24. |
+| 72 | Dream duel: moving and denying | E R F V T 5 Z X C: deny (E), the shifts, spear, chains, pit, wall. | Will (the pale bar) pays for everything. Deny, pressed as something reaches you, unmakes it. Tab opens all 24 (Tab again: your weapons). |
 | 73 | Dream duel: the wild things | Side-step, swap, arrows, boulder, ravens, cage, forget, shove. | Caged? Deny and wait. Swap trades places. |
 | 74 | Dream duel: the strange ones | Pull, fire, storm, ring, mirror, mend, fade, haste. | The mirror turns things back. Fade: unseen. Haste: quicker. |
-| 75 | Dream inventory | I: click an ability, then a slot, to put it on the bar. | Is it friendly enough? Are the bar's marks readable? |
+| 75 | Dream inventory | Tab: click an ability, then a slot, to put it on the bar (Tab again: your weaves). | Is it friendly enough? Are the bar's marks readable? |
 
 ## Fights
 

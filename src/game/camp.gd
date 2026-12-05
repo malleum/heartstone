@@ -2160,6 +2160,14 @@ func _open_way(d: Dictionary) -> void:
 	vp.add_child(g)
 	if cl.has("timing"): print("TIMING camp: game scene ready in %d ms" % (Time.get_ticks_msec() - t0))
 	_pre = {door = d, vp = vp, game = g, A = _door_frame(d), mat = _door_mat(d), live = 0.0}
+	if cl.get("ghost", "") == "flow" and profile.get("name", "") == "Ghost Weaver":
+		# The bar changed in the camp after the doorway's fight was opened: the
+		# fight must take the new one (it once kept the old).
+		profile.bar_auto = false
+		profile.hotbar = Profile.bar(profile).filter(func(x: String) -> bool: return not Rules.weaves.has(x))
+		tree.bar_changed.emit()
+		Profile.save(profile)   # (a test run's camp does not save by itself)
+		print("GHOST flow camp bar: [%s]" % ",".join(profile.hotbar))
 	if _pre.mat:
 		_pre.mat.set_shader_parameter("view", vp.get_texture())
 		_pre.mat.set_shader_parameter("live", 0.0)

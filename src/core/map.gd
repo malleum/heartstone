@@ -253,25 +253,42 @@ static func _world(w: Dictionary, l: Vector2) -> Vector2:
 
 ## Does the straight line from a to b cross a wall (grown by `pad`)?
 static func crosses(a: Vector3, b: Vector3, pad := 0.5, min_h := 0.0) -> bool:
+	# (Asked by every chasing foe every tick: walls whose bounding circle the line's box
+	# misses are passed over before any turning into their frame, and nothing is
+	# allocated per wall.)
+	var minx := minf(a.x, b.x); var maxx := maxf(a.x, b.x)
+	var minz := minf(a.z, b.z); var maxz := maxf(a.z, b.z)
 	for w in _walls:
 		if float(w.h) < min_h:
 			continue
-		var t0 := 0.0; var t1 := 1.0
-		var hit := true
+		var hx: float = w.hx; var hz: float = w.hz
+		var reach: float = sqrt((hx + pad) * (hx + pad) + (hz + pad) * (hz + pad))   # the padded box's corner
+		var wx: float = w.x; var wz: float = w.z
+		if wx + reach < minx or wx - reach > maxx or wz + reach < minz or wz - reach > maxz:
+			continue
 		var la := _local(w, a.x, a.z); var lb := _local(w, b.x, b.z)
-		for ax in [[la.x, lb.x - la.x, 0.0, w.hx + pad], [la.y, lb.y - la.y, 0.0, w.hz + pad]]:
-			var o: float = ax[0]; var d: float = ax[1]
-			var lo: float = ax[2] - ax[3]; var hi: float = ax[2] + ax[3]
-			if absf(d) < 1e-6:
-				if o < lo or o > hi:
-					hit = false
-			else:
-				var ta := (lo - o) / d; var tb := (hi - o) / d
-				t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
-				if t0 > t1:
-					hit = false
-		if hit:
-			return true
+		var t0 := 0.0; var t1 := 1.0
+		var ex: float = hx + pad
+		var d: float = lb.x - la.x
+		if absf(d) < 1e-6:
+			if la.x < -ex or la.x > ex:
+				continue
+		else:
+			var ta := (-ex - la.x) / d; var tb := (ex - la.x) / d
+			t0 = maxf(t0, minf(ta, tb)); t1 = minf(t1, maxf(ta, tb))
+			if t0 > t1:
+				continue
+		var ez: float = hz + pad
+		d = lb.y - la.y
+		if absf(d) < 1e-6:
+			if la.y < -ez or la.y > ez:
+				continue
+		else:
+			var ta2 := (-ez - la.y) / d; var tb2 := (ez - la.y) / d
+			t0 = maxf(t0, minf(ta2, tb2)); t1 = minf(t1, maxf(ta2, tb2))
+			if t0 > t1:
+				continue
+		return true
 	return false
 
 ## Is this point inside a wall, below its top?
@@ -364,6 +381,12 @@ static func vault_over(p: Vector3, dir: Vector3, reach: float, radius: float) ->
 ## vaulting over one.
 static func unblock(p: Vector3, radius: float, walls := true) -> Vector3:
 	for w in (_walls if walls else []):
+		# (Only walls near enough to touch: every walker asks this every tick.)
+		var hx: float = w.hx; var hz: float = w.hz
+		var near: float = sqrt((hx + radius) * (hx + radius) + (hz + radius) * (hz + radius))
+		var ox: float = p.x - float(w.x); var oz: float = p.z - float(w.z)
+		if ox * ox + oz * oz > near * near:
+			continue
 		var l := _local(w, p.x, p.z)
 		var px: float = w.hx + radius - absf(l.x); var pz: float = w.hz + radius - absf(l.y)
 		if px > 0.0 and pz > 0.0:

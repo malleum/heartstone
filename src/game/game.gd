@@ -102,6 +102,7 @@ func _ready() -> void:
 	if args.has("only"):
 		profile.weaves = {}
 		profile.hotbar = []     # the order given here, not one saved earlier
+		profile.bar_seen = []   # (else, already "seen", they never go on the bar)
 		for w in args.only.split(","):
 			if Rules.weaves.has(w):
 				profile.weaves[w] = {known = true, xp = 0.0}
@@ -288,9 +289,16 @@ func _bar_name(id: String) -> String:
 
 ## A preference changed in a fight (the bar's order, the dream bar) goes onto the
 ## character as saved, not the fight's copy of it; a throwaway has nothing to save.
+## A character made for one run (--name on the command line, the tour, a bot): nothing
+## of it is kept. (The camp passes the real character's name in the fight's settings
+## too, so those settings cannot tell: that once kept no bar change made in a round.)
+func _throwaway() -> bool:
+	var c := Launch.cmdline()
+	return c.has("name") or c.has("auto") or args.has("tour") or args.has("auto")
+
 func _save_pref(key: String, value: Variant) -> void:
 	profile[key] = value
-	if args.has("name") or args.has("tour") or args.has("auto"):
+	if _throwaway():
 		return
 	var stored := Profile.load_profile(profile.name)
 	if not stored.is_empty():
@@ -479,12 +487,17 @@ func _bar_key(k: String, v: Variant) -> void:
 	for c in copies:
 		if c is Dictionary and (c == profile or not c.is_empty()):
 			c[k] = v.duplicate() if v is Array else v
+	# What only this round taught is not "seen" for good: kept later with a win's
+	# unlock, it should still go on the bar by itself.
+	if k == "bar_seen" and v is Array:
+		var mine := Profile.bar_usable(profile)
+		profile.bar_seen = (v as Array).filter(func(x) -> bool: return mine.has(x))
 
 ## Stepping in from the camp: the bar as the camp left it (it may have been changed
 ## after this fight was opened behind the doorway; the end of the round saves the
 ## whole character, which would put the old bar back).
 func _bar_from_camp() -> void:
-	if args.has("name") or args.has("tour") or args.has("auto"):
+	if _throwaway():
 		return
 	var stored := Profile.load_profile(String(profile.get("name", "")))
 	for k in ["hotbar", "bar_auto", "bar_seen"]:
@@ -1226,7 +1239,9 @@ func _on_started(_my_id: int, activity: String) -> void:
 	_started = true
 	# Which setup of a mode's doorway this is: from the fight itself (the server's,
 	# when joining one already running), so it names what is actually there.
-	if Rules.activities[activity].has("setup"):
+	# (Behind a camp doorway it waits until stepped into: the camp says what is there
+	# above the doorway itself.)
+	if Rules.activities[activity].has("setup") and not previewing:
 		Toast.say(Rules.activities[activity].name, Rules.activities[activity].get("blurb", ""), "info", 5.0)
 	in_battle = Rules.activities[activity].has("battle")
 	_stamp("session started")
@@ -1834,6 +1849,11 @@ func drive_camera(xf: Transform3D, fov: float, to_door: float) -> void:
 ## the camp's camera looks.
 func take_control(yaw: float, pitch: float) -> void:
 	_bar_from_camp()
+	var act: String = session.activity if session != null else ""
+	if Rules.activities.get(act, {}).has("setup"):
+		Toast.say(Rules.activities[act].name, Rules.activities[act].get("blurb", ""), "info", 5.0)
+	if Launch.cmdline().get("ghost", "") in ["flow", "online"]:
+		print("GHOST flow fight bar: [%s]" % ",".join(known + my_forms))
 	controlled = true
 	Wind.setup(Map.id, self)
 	RenderingServer.global_shader_parameter_set("near_fade", 1.5)
@@ -2279,8 +2299,11 @@ func _on_events(list: Array) -> void:
 					a2.form_fx = Weavefx.forming(self, a2.node, e.weave, maxf(float(e.left), 0.05), _power_of(e.id))
 					a2.form_since = clock
 			"ward":
-				ward = {id = e.id, until = float(e.until)}
-				Toast.say("Guard her", "She is sealing the Waygate and cannot lift a hand while she weaves. They will come for her above all. If she falls, it is lost.", "warn", 9.0)
+				# (Also sent when a guarding Warder takes a blow meant for another, with
+				# `saved`: that is not the Aes Sedai's mission beginning.)
+				if e.has("until"):
+					ward = {id = e.id, until = float(e.until)}
+					Toast.say("Guard her", "She is sealing the Waygate and cannot lift a hand while she weaves. They will come for her above all. If she falls, it is lost.", "warn", 9.0)
 			"ward_lost":
 				Toast.say("She has fallen", "The Waygate stands open.", "warn", 6.0)
 			"ward_done":

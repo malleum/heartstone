@@ -23,8 +23,11 @@ static func _flow_parent(g: Node3D, power: String) -> Node3D:
 	if power == "" or sees.get(power, false):
 		return g
 	var h := Node3D.new(); h.visible = false; g.add_child(h)
+	# (By id: the weave in it may free it first, and a freed capture is complained of.)
+	var hid := h.get_instance_id()
 	g.get_tree().create_timer(4.0).timeout.connect(func() -> void:
-		if is_instance_valid(h): h.queue_free())
+		var n := instance_from_id(hid) as Node
+		if n != null: n.queue_free())
 	return h
 
 static func colour(weave: String) -> Color:

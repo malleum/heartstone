@@ -967,6 +967,7 @@ func step(dt: float) -> void:
 		_assign_darkfriends()
 	while not _waves.is_empty() and _waves[0].t <= t:
 		_spawn_wave(_waves.pop_front())
+	_prune_dead()
 	var players: Array = []; var foes: Array = []
 	var away := 0
 	for id in ents:
@@ -1002,8 +1003,9 @@ func step(dt: float) -> void:
 	_step_enemies(foes, players, dt)
 	Perf.add("s_enemies", Time.get_ticks_usec() - us); us = Time.get_ticks_usec()
 	_step_effects(dt)
+	Perf.add("s_fx", Time.get_ticks_usec() - us); us = Time.get_ticks_usec()
 	_step_patches(dt)
-	Perf.add("s_fx", Time.get_ticks_usec() - us)
+	Perf.add("s_patch", Time.get_ticks_usec() - us)
 	# Outcome.
 	if ward != 0:
 		var wd: Dictionary = ents.get(ward, {})
@@ -1577,8 +1579,15 @@ func _steer(e: Dictionary, target: Dictionary) -> Vector3:
 	if g.is_empty() or _dist.is_empty():
 		return to.normalized()
 	var stuck: bool = e.get("stuck_until", 0.0) > t
-	if not stuck and not Map.crosses(e.pos, target.pos, e.radius) and not _line_blocked(g, e.pos, target.pos, not _driven(e)):
-		return to.normalized()
+	if not stuck:
+		# A clear line is looked for four times a second, not every tick (the dearest
+		# thing a foe did, with hundreds of them chasing); spread over the ticks by id.
+		if t >= float(e.get("los_t", -1.0)) or e.get("los_to", 0) != target.get("id", 0):
+			e.los = not Map.crosses(e.pos, target.pos, e.radius) and not _line_blocked(g, e.pos, target.pos, not _driven(e))
+			e.los_t = t + 0.25 + float(int(e.id) % 7) * 0.006
+			e.los_to = target.get("id", 0)
+		if e.los:
+			return to.normalized()
 	var c := _cell(g, e.pos)
 	if c < 0 or _dist[c] >= (1 << 20):
 		return to.normalized()
@@ -2500,7 +2509,14 @@ func _at_height(y: float, e: Dictionary, slack: float) -> bool:
 	return y > f - 0.4 - slack and y < f + 2.4 + slack
 
 func _feet(e: Dictionary) -> Vector3:
-	return Vector3(e.pos.x, Terrain.height(e.pos.x, e.pos.z), e.pos.z)
+	# The ground's height is dear (noise, cliffs, ledges, water): kept until the body
+	# moves, since many things ask it of the same body in one tick.
+	var x: float = e.pos.x; var z: float = e.pos.z
+	if e.get("_hx", INF) == x and e.get("_hz", INF) == z:
+		return Vector3(x, e._hy, z)
+	var y := Terrain.height(x, z)
+	e._hx = x; e._hz = z; e._hy = y
+	return Vector3(x, y, z)
 
 ## Where to aim a weave to hit an entity: its chest, raised to allow for the fall
 ## of a lofted weave. Bots use it; people learn it.
@@ -2715,9 +2731,7 @@ func _fly(fx: Dictionary, owner: Dictionary, dt: float) -> bool:
 	fx.pos += stepv; fx.left -= stepv.length()
 	# Through a gateway: what is thrown or woven goes on out of the other side.
 	if fx.get("gated", 0.0) <= t:
-		for g in effects:
-			if g.kind != "gate":
-				continue
+		for g in _fx_gates:
 			var passed := false
 			for i in 2:
 				var fi := gate_frame(g, i)
@@ -2737,14 +2751,27 @@ func _fly(fx: Dictionary, owner: Dictionary, dt: float) -> bool:
 			if passed:
 				break
 	# A Wall of Water: arrows fall short in it and fire is put out.
-	for cu in effects:
-		if cu.kind == "curtain" and not cu.gone and fx.pos.y < Terrain.height(fx.pos.x, fx.pos.z) + cu.height and _crosses_curtain(cu, Vector2(fx.pos.x - stepv.x, fx.pos.z - stepv.z), Vector2(fx.pos.x, fx.pos.z)):
+	for cu in _fx_curtains:
+		if not cu.gone and fx.pos.y < Terrain.height(fx.pos.x, fx.pos.z) + cu.height and _crosses_curtain(cu, Vector2(fx.pos.x - stepv.x, fx.pos.z - stepv.z), Vector2(fx.pos.x, fx.pos.z)):
 			fx.drowned = true; fx.lit = false; fx.blast = 0.0
 			events.append({e = "drowned", pos = fx.pos})
 			return true
-	for e in _struck(owner):
-		var f := _feet(e)
-		if not fx.get("passed", []).has(e.id) and Vector2(f.x - fx.pos.x, f.z - fx.pos.z).length() < fx.radius * 0.5 + e.radius and fx.pos.y > f.y - 0.3 and fx.pos.y < f.y + (1.3 if e.get("duck", false) else 2.4) and e.get("safe_until", 0.0) <= t:
+	# Who it could strike (as _struck has it), nearest test first: the ground's height
+	# under a body is asked only once the body is within reach, and no list is made.
+	# (Every hop of every flying thing asked it of every body: the dearest part of a
+	# late wave.)
+	var all_but_owner: bool = round_mode and owner.kind == "player"
+	var passed: Array = fx.get("passed", [])
+	for id in ents:
+		var e: Dictionary = ents[id]
+		if not e.alive or e.get("gone", false) or (e.id == owner.id if all_but_owner else e.team == owner.team):
+			continue
+		var dx: float = e.pos.x - fx.pos.x; var dz: float = e.pos.z - fx.pos.z
+		var rr: float = fx.radius * 0.5 + e.radius
+		if dx * dx + dz * dz >= rr * rr or passed.has(e.id) or e.get("safe_until", 0.0) > t:
+			continue
+		var fy := Terrain.height(e.pos.x, e.pos.z)
+		if fx.pos.y > fy - 0.3 and fx.pos.y < fy + (1.3 if e.get("duck", false) else 2.4):
 			fx.struck = e.id
 			return true
 	for tr in Map.trees_near(fx.pos.x, fx.pos.z):
@@ -2866,6 +2893,31 @@ func _raise_rubble(from: Vector3, dir: Vector3, length: float) -> void:
 	var w := Map.add_wall({x = mid.x, z = mid.z, hx = 0.45, hz = length * 0.5, h = 0.85, yaw = 0.0, rot = atan2(dir.x, dir.z), look = "rubble", until = t + 30.0})
 	events.append({e = "wall_up", wall = w})
 
+## The dead are let go of: a long round once kept every foe ever killed, and the
+## many loops over `ents` (a projectile's every hop among them) grew all round long,
+## to more than a tick's time by the late waves. Kept 25 s first (what turns back the
+## last 20 s can still raise them) and while anything of theirs is still in flight.
+var _dead_seen := {}
+var _prune_t := 0.0
+const DEAD_KEEP := 25.0
+func _prune_dead() -> void:
+	if t < _prune_t:
+		return
+	_prune_t = t + 1.0
+	var owners := {}
+	for fx in effects:
+		owners[fx.get("owner", 0)] = true
+	for id in ents.keys():
+		var e: Dictionary = ents[id]
+		if e.alive or e.kind != "enemy":
+			_dead_seen.erase(id)
+			continue
+		if not _dead_seen.has(id):
+			_dead_seen[id] = t
+		elif t - float(_dead_seen[id]) > DEAD_KEEP and not owners.has(id) and id != ward:
+			ents.erase(id)
+			_dead_seen.erase(id)
+
 func _step_patches(dt: float) -> void:
 	var keep: Array = []
 	for p in patches:
@@ -2873,28 +2925,55 @@ func _step_patches(dt: float) -> void:
 			events.append({e = "patch_end", id = p.id})
 			continue
 		keep.append(p)
+	patches = keep
+	# Each body against each patch, near ones only: the ground's height (the dear part)
+	# is asked once per body, and only when it stands near one. (Patches in their own
+	# order, as before: a puddle laid after fire still puts it out.)
+	if not patches.is_empty():
 		for id in ents:
 			var e: Dictionary = ents[id]
 			if not e.alive or e.get("gone", false):
 				continue
-			var f := _feet(e)
-			if Vector2(f.x - p.pos.x, f.z - p.pos.z).length() > p.r + e.radius * 0.5 or f.y > p.pos.y + 1.0:
-				continue
-			if p.kind == "fire":
-				# Burning grass: it catches whoever stands in it, friend or foe.
-				e.burn = maxf(e.burn, 1.2); e.burn_dps = maxf(e.burn_dps, 5.0); e.burn_by = p.by
-			else:
-				# A puddle puts out the burning and soaks the rest.
-				e.burn = 0.0
-				e.wet = maxf(e.get("wet", 0.0), 1.0)
-	patches = keep
+			var px: float = e.pos.x; var pz: float = e.pos.z
+			var half: float = e.radius * 0.5
+			var fy := INF
+			for p in patches:
+				var dx: float = px - p.pos.x; var dz: float = pz - p.pos.z
+				var reach: float = p.r + half
+				if dx * dx + dz * dz > reach * reach:
+					continue
+				if fy == INF:
+					fy = Terrain.height(px, pz)
+				if fy > p.pos.y + 1.0:
+					continue
+				if p.kind == "fire":
+					# Burning grass: it catches whoever stands in it, friend or foe.
+					e.burn = maxf(e.burn, 1.2); e.burn_dps = maxf(e.burn_dps, 5.0); e.burn_by = p.by
+				else:
+					# A puddle puts out the burning and soaks the rest.
+					e.burn = 0.0
+					e.wet = maxf(e.get("wet", 0.0), 1.0)
 	# Rubble settles back into the ground in time.
-	for w in Map.walls().duplicate():
+	var settled := []
+	for w in Map.walls():
 		if w.has("until") and t >= float(w.until):
-			Map.remove_wall(int(w.wid))
-			events.append({e = "wall_gone", wid = w.wid})
+			settled.append(int(w.wid))
+	for wid in settled:
+		Map.remove_wall(wid)
+		events.append({e = "wall_gone", wid = wid})
+
+## The gateways and Walls of Water standing, gathered once a tick for _fly (which
+## looked through every effect for them at every hop of everything in flight).
+var _fx_gates: Array = []
+var _fx_curtains: Array = []
+func _gather_fx() -> void:
+	_fx_gates = []; _fx_curtains = []
+	for g in effects:
+		if g.kind == "gate": _fx_gates.append(g)
+		elif g.kind == "curtain": _fx_curtains.append(g)
 
 func _step_effects(dt: float) -> void:
+	_gather_fx()
 	var keep: Array = []
 	for fx in effects:
 		var alive := true
@@ -3638,7 +3717,8 @@ func _gain(xp: float, side := 0) -> void:
 func _level_side(level: int, side: int) -> void:
 		for id in ents:
 			var p: Dictionary = ents[id]
-			if p.kind != "player" or not p.profile.has("round") or (side != -99 and p.get("team", 0) != side):
+			# (Not the Aes Sedai being guarded: she is no player and has nothing to choose.)
+			if p.kind != "player" or not p.profile.has("round") or p.get("ward", false) or (side != -99 and p.get("team", 0) != side):
 				continue
 			var out := Round.level_up(p.profile, level, rng)
 			var hp0: float = p.max_hp

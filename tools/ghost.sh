@@ -36,6 +36,7 @@ for w in "menu=true" "sheet=false" "pos=\([-0-9.]+, 0.0, -([2-9]|1[0-9])"; do wa
 # The camp's screens: make a character, change kit and looks, choose a study, make
 # a second character, walk through a doorway into the game.
 for w in "created: Ghost Maiden cls=aiel" "loadout: kit=\[\"" "appearance: look=" "unlock: .* owed=0" "second: Ghost Weaver power=saidin" "entered holdout@[a-z_]+ as Ghost Weaver"; do want flow "GHOST flow $w"; done
+want flow "GHOST flow fight bar: \[\]"   # the bar as the camp left it, after the doorway's fight was opened
 want online "GHOST online sync: Ghost Net is kept on"; want online "GHOST flow entered holdout@[a-z_]+ as Ghost Net \(joined a host\)"
 want srv "SERVER keeps Ghost Net"; want srv "SERVER begins holdout@[a-z_]+ for Ghost Net"
 if grep -hE "SCRIPT ERROR|^ERROR" -A2 "$out"/arms "$out"/weaves "$out"/place "$out"/camp "$out"/flow "$out"/online; then fail=1; fi
