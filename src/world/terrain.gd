@@ -14,6 +14,10 @@ static var _memo_of: Dictionary = {}
 static var _memo_amp := 1.0
 static var _memo_water: Array = []
 static func height(x: float, z: float) -> float:
+	# Only on the main thread (the sim's, and the server's): the game plants feet on
+	# worker threads, and a Dictionary written from several at once crashes.
+	if OS.get_thread_caller_id() != OS.get_main_thread_id():
+		return _height(x, z)
 	# (Map.use makes a new water list each time: a new place, or a new activity on it.)
 	if not is_same(_memo_of, Map.m) or not is_same(_memo_water, Map._water) or _memo_amp != amp or _memo.size() > 8192:
 		_memo = {}; _memo_of = Map.m; _memo_amp = amp; _memo_water = Map._water
@@ -21,12 +25,16 @@ static func height(x: float, z: float) -> float:
 	var got = _memo.get(k)
 	if got != null:
 		return got
+	var h := _height(x, z)
+	_memo[k] = h
+	return h
+
+static func _height(x: float, z: float) -> float:
 	var h := dry(x, z)
 	# Water sits in a dip in the ground (Map.water).
 	var bs := Map.basin(x, z)
 	if not bs.is_empty():
 		h = lerpf(h, bs.bed, bs.w)
-	_memo[k] = h
 	return h
 
 ## The ground before any water has been dug into it.
