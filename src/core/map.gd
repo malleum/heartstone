@@ -304,9 +304,7 @@ static func in_wall(p: Vector3) -> bool:
 ## blocked: 0 open, 1 not to be walked (a wall, a trunk, a cliff edge, deep water,
 ## past the edge), 2 shallow water (walked, but Trollocs hate it). Built once per map,
 ## each thing laid into the cells it covers (not every cell asking every thing).
-static func grid() -> Dictionary:
-	if not _grid.is_empty():
-		return _grid
+static func _ground_cells() -> Dictionary:
 	var cell := 1.25
 	var ex := extents()
 	var x0: float = ex.position.x; var z0: float = ex.position.y
@@ -333,6 +331,23 @@ static func grid() -> Dictionary:
 				blocked[iz * nx + ix] = 1
 			elif wd == 1:
 				blocked[iz * nx + ix] = 2
+	return {x0 = x0, z0 = z0, nx = nx, nz = nz, cell = cell, blocked = blocked}
+
+## The ground's own part of the grid (the edge, cliffs, water), which never changes
+## for a place: kept per place, so a wall placed or a prop shoved re-lays only the
+## walls and trunks (rebuilding it all cost a frozen 70 ms tick on the server).
+static var _gbase := {}
+static func grid() -> Dictionary:
+	if not _grid.is_empty():
+		return _grid
+	var key := "%s|%s|%s|%s|%s" % [id, Terrain.amp, str(_water), str(m.get("ledges", [])), str(extents())]
+	if not _gbase.has(key):
+		_gbase[key] = _ground_cells()
+	var base: Dictionary = _gbase[key]
+	var cell: float = base.cell
+	var x0: float = base.x0; var z0: float = base.z0
+	var nx: int = base.nx; var nz: int = base.nz
+	var blocked: PackedByteArray = (base.blocked as PackedByteArray).duplicate()
 	var mark := func(cx: float, cz: float, reach: float, test: Callable) -> void:
 		var i0 := maxi(int(floor((cx - reach - x0) / cell)), 0); var i1 := mini(int(floor((cx + reach - x0) / cell)), nx - 1)
 		var k0 := maxi(int(floor((cz - reach - z0) / cell)), 0); var k1 := mini(int(floor((cz + reach - z0) / cell)), nz - 1)

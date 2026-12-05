@@ -36,6 +36,7 @@ var _endless_won := false
 var ward := 0             # Guard the Aes Sedai: her id, once she is there
 var ward_until := 0.0     # when her weave is done (the win)
 var ledger: Array = []   # recent harm: {t, by, on, dmg, hp, downed}; balefire undoes it
+var _ledger_trim := 0.0
 var df_mode := false     # a Darkfriend round: one or two players may secretly serve the Shadow
 var _df_assigned := false
 
@@ -940,6 +941,7 @@ func step(dt: float) -> void:
 				p.pos = Map.walk(p.pos, p.pos + p.move * p.speed * dt, p.radius, true, float(p.get("jump_floor", 0.0)) + JUMP_REACH if p.get("air_until", 0.0) > t else -INF)
 		return
 	t += dt
+	var us0 := Time.get_ticks_usec()
 	# A round's field cleared: that wave is over (the downed get up or die), and the
 	# next comes in a few seconds, not when its timer says.
 	if round_mode and battle.is_empty() and not _spar:
@@ -961,12 +963,19 @@ func step(dt: float) -> void:
 			if dream:
 				Bot.dream(self, id)
 			Bot.drive(self, id)
-	if not ledger.is_empty() and ledger[0].t < t - 20.0:
-		ledger = ledger.filter(func(h: Dictionary) -> bool: return h.t >= t - 20.0)
+	# The ledger is in time order: the old end cut off once a second (filtering all of
+	# it every tick was dear when a crowd burns and bleeds; _unmake reads by time anyway).
+	if not ledger.is_empty() and ledger[0].t < t - 20.0 and t >= _ledger_trim:
+		_ledger_trim = t + 1.0
+		var cut := 0
+		while cut < ledger.size() and ledger[cut].t < t - 20.0:
+			cut += 1
+		ledger = ledger.slice(cut)
 	if df_mode and not _df_assigned and t >= Round.DF_ASSIGN_T:
 		_assign_darkfriends()
 	while not _waves.is_empty() and _waves[0].t <= t:
 		_spawn_wave(_waves.pop_front())
+	Perf.add("s_head", Time.get_ticks_usec() - us0)
 	_prune_dead()
 	var players: Array = []; var foes: Array = []
 	var away := 0
@@ -979,10 +988,11 @@ func step(dt: float) -> void:
 				away += 1
 				continue
 			(players if e.kind == "player" else foes).append(e)
+	Perf.add("s_list", Time.get_ticks_usec() - us0)
 	var us := Time.get_ticks_usec()
 	for p in players:
 		_step_player(p, dt)
-	Perf.add("s_players", Time.get_ticks_usec() - us)
+	Perf.add("s_players", Time.get_ticks_usec() - us); us = Time.get_ticks_usec()
 	for e in players + foes:
 		e.charge = maxf(e.get("charge", 0.0) - dt, 0.0)
 		e.daze = maxf(e.get("daze", 0.0) - dt, 0.0)
@@ -996,7 +1006,7 @@ func step(dt: float) -> void:
 		if e.get("bleed", 0.0) > 0.0:
 			e.bleed -= dt
 			_hurt(e, e.bleed_dps * dt, e.get("bleed_by", 0), "", true)
-	us = Time.get_ticks_usec()
+	Perf.add("s_dots", Time.get_ticks_usec() - us); us = Time.get_ticks_usec()
 	_path_field(players)
 	Env.step(self)
 	Perf.add("s_path", Time.get_ticks_usec() - us); us = Time.get_ticks_usec()
@@ -1005,7 +1015,7 @@ func step(dt: float) -> void:
 	_step_effects(dt)
 	Perf.add("s_fx", Time.get_ticks_usec() - us); us = Time.get_ticks_usec()
 	_step_patches(dt)
-	Perf.add("s_patch", Time.get_ticks_usec() - us)
+	Perf.add("s_patch", Time.get_ticks_usec() - us); us = Time.get_ticks_usec()
 	# Outcome.
 	if ward != 0:
 		var wd: Dictionary = ents.get(ward, {})
@@ -1532,13 +1542,36 @@ func _path_field(players: Array) -> void:
 		if _dist[c] != cur:
 			continue
 		var cx := c % nx
-		for step in [-nx, nx, -1, 1]:
-			var o: int = c + step
-			if o < 0 or o >= n or (step == -1 and cx == 0) or (step == 1 and cx == nx - 1) or blocked[o] == 1:
-				continue
-			var d := cur + (WATER_COST if blocked[o] == 2 else 1)
-			if _dist[o] > d:
-				_dist[o] = d; buckets[d % nb].append(o); pending += 1
+		# (The four neighbours written out: no list made for each of thousands of cells.)
+		var o: int; var bo: int; var d: int
+		o = c - nx
+		if o >= 0:
+			bo = blocked[o]
+			if bo != 1:
+				d = cur + (WATER_COST if bo == 2 else 1)
+				if _dist[o] > d:
+					_dist[o] = d; buckets[d % nb].append(o); pending += 1
+		o = c + nx
+		if o < n:
+			bo = blocked[o]
+			if bo != 1:
+				d = cur + (WATER_COST if bo == 2 else 1)
+				if _dist[o] > d:
+					_dist[o] = d; buckets[d % nb].append(o); pending += 1
+		if cx > 0:
+			o = c - 1
+			bo = blocked[o]
+			if bo != 1:
+				d = cur + (WATER_COST if bo == 2 else 1)
+				if _dist[o] > d:
+					_dist[o] = d; buckets[d % nb].append(o); pending += 1
+		if cx < nx - 1:
+			o = c + 1
+			bo = blocked[o]
+			if bo != 1:
+				d = cur + (WATER_COST if bo == 2 else 1)
+				if _dist[o] > d:
+					_dist[o] = d; buckets[d % nb].append(o); pending += 1
 
 func _cell(g: Dictionary, p: Vector3) -> int:
 	var ix := int(floor((p.x - g.x0) / g.cell)); var iz := int(floor((p.z - g.z0) / g.cell))
@@ -2543,8 +2576,18 @@ func _blast(owner: int, weave: String, at: Vector3, radius: float, dmg: float) -
 	events.append({e = "blast", weave = weave, pos = at, radius = radius})
 	_mark_ground(owner, weave, at, radius)
 	Env.hit(self, at, radius, _power_of(weave) if _power_of(weave) != "" else "blow", Vector3.ZERO, dmg)
-	for e in _struck(ents[owner]):
-		if (_feet(e) + Vector3(0, 1.0, 0)).distance_to(at) < radius + e.radius + 0.5 and e.get("safe_until", 0.0) <= t:
+	# (Those out of reach on the ground plane are passed before their height is asked.)
+	var src: Dictionary = ents[owner]
+	var all_but_owner: bool = round_mode and src.kind == "player"
+	for id in ents.keys():
+		var e: Dictionary = ents.get(id, {})
+		if e.is_empty() or not e.alive or e.get("gone", false) or (e.id == src.id if all_but_owner else e.team == src.team):
+			continue
+		var reach: float = radius + e.radius + 0.5
+		var dx: float = e.pos.x - at.x; var dz: float = e.pos.z - at.z
+		if dx * dx + dz * dz >= reach * reach:
+			continue
+		if (_feet(e) + Vector3(0, 1.0, 0)).distance_to(at) < reach and e.get("safe_until", 0.0) <= t:
 			_hurt(e, dmg, owner, weave)
 	# Fire does not know who wove it: stand too close to your own and you burn.
 	var me: Dictionary = ents[owner]
@@ -2966,8 +3009,12 @@ func _step_patches(dt: float) -> void:
 ## looked through every effect for them at every hop of everything in flight).
 var _fx_gates: Array = []
 var _fx_curtains: Array = []
+var _fx_players: Array = []   # (for what lies on the ground to be picked up)
 func _gather_fx() -> void:
-	_fx_gates = []; _fx_curtains = []
+	_fx_gates = []; _fx_curtains = []; _fx_players = []
+	for id in ents:
+		if ents[id].kind == "player" and ents[id].alive:
+			_fx_players.append(ents[id])
 	for g in effects:
 		if g.kind == "gate": _fx_gates.append(g)
 		elif g.kind == "curtain": _fx_curtains.append(g)
@@ -3078,9 +3125,8 @@ func _step_effects(dt: float) -> void:
 			"drop":
 				fx.left -= dt
 				alive = fx.left > 0.0
-				for id in ents:
-					var e: Dictionary = ents[id]
-					if alive and e.alive and e.kind == "player" and e.ammo.has(fx.weapon) and Vector2(e.pos.x - fx.pos.x, e.pos.z - fx.pos.z).length() < 1.3:
+				for e in _fx_players:
+					if alive and e.alive and e.ammo.has(fx.weapon) and Vector2(e.pos.x - fx.pos.x, e.pos.z - fx.pos.z).length() < 1.3:
 						var row: Dictionary = Rules.weapons[fx.weapon]
 						if e.ammo[fx.weapon] < int(row.get("shot", row.get("throw", {})).get("ammo", 0)):
 							e.ammo[fx.weapon] += 1

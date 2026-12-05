@@ -6,12 +6,27 @@ extends RefCounted
 static var _n: FastNoiseLite
 static var amp := 1.0
 
+## Heights asked lately, by exact point: a walker's last step ends where its next one
+## starts, and the sim asks both. Kept for the place it was asked of (the server
+## swaps places between rooms), and dropped when it grows large.
+static var _memo := {}
+static var _memo_of: Dictionary = {}
+static var _memo_amp := 1.0
+static var _memo_water: Array = []
 static func height(x: float, z: float) -> float:
+	# (Map.use makes a new water list each time: a new place, or a new activity on it.)
+	if not is_same(_memo_of, Map.m) or not is_same(_memo_water, Map._water) or _memo_amp != amp or _memo.size() > 8192:
+		_memo = {}; _memo_of = Map.m; _memo_amp = amp; _memo_water = Map._water
+	var k := Vector2(x, z)
+	var got = _memo.get(k)
+	if got != null:
+		return got
 	var h := dry(x, z)
 	# Water sits in a dip in the ground (Map.water).
 	var bs := Map.basin(x, z)
 	if not bs.is_empty():
 		h = lerpf(h, bs.bed, bs.w)
+	_memo[k] = h
 	return h
 
 ## The ground before any water has been dug into it.

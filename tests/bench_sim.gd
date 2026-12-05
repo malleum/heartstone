@@ -32,9 +32,18 @@ func _init() -> void:
 			p.hp = p.max_hp   # kept alive: the load of a round that lasts
 			p.downed = false; p.alive = true
 			Bot.drive(sim, id)
+		var before: Dictionary = Perf._acc.duplicate()
+		var nev := 0
 		var us := Time.get_ticks_usec()
 		sim.step(dt)
 		var cost := Time.get_ticks_usec() - us
+		nev = sim.events.size()
+		if cost > win.worst:
+			var parts := []
+			for k in Perf._acc:
+				var d: int = int(Perf._acc[k]) - int(before.get(k, 0))
+				if d > 2000: parts.append("%s %.1f" % [k, d / 1000.0])
+			win.why = "%s, %d events" % [", ".join(parts), nev]
 		sim.events.clear()
 		win.n += 1; win.sum += cost; win.worst = maxi(win.worst, cost)
 		if win.n % 2 == 0:
@@ -54,6 +63,7 @@ func _init() -> void:
 			var parts := []
 			for k in Perf._acc:
 				parts.append("%s %.2f" % [k, Perf._acc[k] / 1000.0 / win.n])
+			print("      worst tick: %s" % win.get("why", ""))
 			print("t=%4d s  tick mean %.2f ms worst %.1f ms  foes %3d  fx %3d  snap %.2f ms %d B  | %s" % [int(sim.t), win.sum / 1000.0 / win.n, win.worst / 1000.0, foes, sim.effects.size(), win.snap / 1000.0 / (win.n / 2.0), win.get("bytes", 0), ", ".join(parts)])
 			Perf._acc = {}
 			win = {n = 0, sum = 0, worst = 0, snap = 0}
